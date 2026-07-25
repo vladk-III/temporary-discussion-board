@@ -1,1 +1,87 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Class Discussion</title>
+    <style>
+        body { font-family: sans-serif; max-width: 600px; margin: 40px auto; padding: 20px; }
+        textarea { width: 100%; height: 150px; margin-bottom: 10px; padding: 10px; }
+        input { width: 100%; margin-bottom: 10px; padding: 10px; box-sizing: border-box; }
+        button { padding: 10px 20px; background-color: #0056b3; color: white; border: none; cursor: pointer; }
+    </style>
+</head>
+<body>
 
+    <h2>Discussion Prompt</h2>
+    <p>Read the chapter and summarize the main theme. (Pasting is disabled).</p>
+
+    <form id="discussionForm">
+        <input type="text" id="studentName" placeholder="Your Name" required>
+        <input type="text" id="classId" placeholder="Class Code (e.g., HIST101)" required>
+        
+        <textarea id="responseBox" placeholder="Type your response here..." required></textarea>
+        <button type="submit">Submit Response</button>
+    </form>
+
+    <div id="statusMessage" style="margin-top: 20px; font-weight: bold;"></div>
+
+    <script>
+        const responseBox = document.getElementById('responseBox');
+        let metrics = { keystrokes: 0, backspaces: 0, startTime: null };
+
+        // 1. Prevent Pasting
+        responseBox.addEventListener('paste', (e) => {
+            e.preventDefault();
+            alert('Pasting is disabled. Please type your response.');
+        });
+
+        // 2. Track Keystrokes & Backspaces
+        responseBox.addEventListener('keydown', (e) => {
+            if (!metrics.startTime) metrics.startTime = Date.now();
+            
+            if (e.key === 'Backspace' || e.key === 'Delete') {
+                metrics.backspaces++;
+            } else if (e.key.length === 1) {
+                metrics.keystrokes++;
+            }
+        });
+
+        // 3. Submit Data to Google Sheets
+        document.getElementById('discussionForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            const content = responseBox.value;
+            const timeSpent = (Date.now() - metrics.startTime) / 1000;
+            const wordCount = content.trim().split(/\s+/).length;
+            const wpm = metrics.startTime ? (wordCount / timeSpent) * 60 : 0;
+
+            const payload = {
+                studentName: document.getElementById('studentName').value,
+                classId: document.getElementById('classId').value,
+                response: content,
+                keystrokes: metrics.keystrokes,
+                backspaces: metrics.backspaces,
+                timeSpent: timeSpent.toFixed(2),
+                wpm: wpm.toFixed(2)
+            };
+
+            document.getElementById('statusMessage').innerText = "Submitting...";
+
+            // REPLACE THIS URL WITH YOUR GOOGLE APPS SCRIPT WEB APP URL
+            const scriptURL = "https://script.google.com/macros/s/AKfycbzOlj2nj7DLDRflFvRxdE1Ru7eNwe9fLpZgpJcNQwHNOHXext_FnHfGobxnWKwAKVY/exec"; 
+
+            fetch(scriptURL, {
+                method: 'POST',
+                body: JSON.stringify(payload),
+            })
+            .then(res => {
+                document.getElementById('statusMessage').innerText = "Response submitted successfully!";
+                document.getElementById('discussionForm').reset();
+                metrics = { keystrokes: 0, backspaces: 0, startTime: null }; // Reset metrics
+            })
+            .catch(error => {
+                document.getElementById('statusMessage').innerText = "Error submitting. Please try again.";
+            });
+        });
+    </script>
+</body>
+</html>
